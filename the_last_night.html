@@ -1,0 +1,594 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#070b0e">
+<title>THE LAST NIGHT — Browser Horror Prototype</title>
+<style>
+  :root{--ui:#e8e5d8;--muted:#a8aaa5;--panel:rgba(7,10,12,.82);--line:rgba(230,230,220,.18);--gold:#d8c69b}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#05080a;color:var(--ui);font-family:Georgia,"Times New Roman",serif;touch-action:none}
+  #game{position:fixed;inset:0;display:block;width:100%;height:100%;outline:none}
+  #vignette{pointer-events:none;position:fixed;inset:0;z-index:2;background:radial-gradient(ellipse at center,transparent 42%,rgba(0,0,0,.24) 76%,rgba(0,0,0,.72) 130%);opacity:.85}
+  #grain{pointer-events:none;position:fixed;inset:0;z-index:3;opacity:.08;background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.65'/%3E%3C/svg%3E");mix-blend-mode:soft-light}
+  #hud{position:fixed;inset:0;z-index:5;pointer-events:none;display:none}
+  #topHud{position:absolute;top:max(14px,env(safe-area-inset-top));left:16px;max-width:min(66vw,480px);padding:11px 15px 12px;border-left:2px solid rgba(216,198,155,.7);background:linear-gradient(90deg,rgba(0,0,0,.62),transparent);text-shadow:0 2px 8px #000}
+  #chapter{font:10px/1.3 Arial,sans-serif;letter-spacing:.24em;text-transform:uppercase;color:#c6b991;margin-bottom:5px}
+  #objective{font:17px/1.25 Georgia,serif;color:#f1eee5}
+  #inventory{position:absolute;right:15px;top:max(14px,env(safe-area-inset-top));display:flex;gap:7px;flex-wrap:wrap;justify-content:flex-end;max-width:42vw}
+  .inv{font:10px/1 Arial,sans-serif;letter-spacing:.08em;text-transform:uppercase;padding:7px 9px;border:1px solid rgba(230,230,220,.24);background:rgba(0,0,0,.5);color:#e4dfcf;border-radius:2px}
+  #crosshair{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:7px;height:7px;border:1px solid rgba(255,255,255,.72);border-radius:50%;box-shadow:0 0 8px rgba(255,255,255,.5)}
+  #prompt{position:absolute;left:50%;bottom:23%;transform:translateX(-50%);padding:9px 14px;background:rgba(0,0,0,.72);border:1px solid rgba(255,255,255,.16);font:12px Arial,sans-serif;letter-spacing:.08em;text-align:center;display:none;max-width:88vw}
+  #subtitle{position:absolute;left:50%;bottom:11%;transform:translateX(-50%);width:min(760px,88vw);text-align:center;text-shadow:0 2px 9px #000;font:clamp(16px,2.2vw,21px)/1.45 Georgia,serif;color:#f6f1e6;min-height:28px;opacity:0;transition:opacity .35s}
+  #subtitle.show{opacity:1}
+  #cinemaLabel{position:absolute;top:17%;left:50%;transform:translateX(-50%);font:10px Arial,sans-serif;letter-spacing:.32em;color:rgba(239,233,215,.66);text-transform:uppercase;opacity:0}
+  #letterbox:before,#letterbox:after{content:"";position:fixed;left:0;width:100%;height:0;background:#000;z-index:4;pointer-events:none;transition:height .45s}
+  #letterbox:before{top:0}#letterbox:after{bottom:0}#letterbox.on:before,#letterbox.on:after{height:8vh}
+  #mobileControls{position:fixed;inset:0;z-index:7;display:none;pointer-events:none}
+  #stickBase{position:absolute;left:22px;bottom:calc(26px + env(safe-area-inset-bottom));width:126px;height:126px;border-radius:50%;background:rgba(5,8,10,.32);border:1px solid rgba(255,255,255,.23);pointer-events:auto;touch-action:none;backdrop-filter:blur(3px)}
+  #stick{position:absolute;left:50%;top:50%;width:48px;height:48px;margin:-24px;border-radius:50%;background:rgba(220,218,205,.28);border:1px solid rgba(255,255,255,.46);box-shadow:0 4px 16px #0008}
+  .mBtn{position:absolute;pointer-events:auto;touch-action:none;border:1px solid rgba(255,255,255,.28);background:rgba(4,7,9,.55);color:#f3efe4;border-radius:50%;display:flex;align-items:center;justify-content:center;font:11px Arial,sans-serif;letter-spacing:.04em;backdrop-filter:blur(4px);box-shadow:0 3px 15px #0007}
+  #interactBtn{right:24px;bottom:calc(33px + env(safe-area-inset-bottom));width:68px;height:68px;border-color:rgba(216,198,155,.65);font-size:10px}
+  #runBtn{right:105px;bottom:calc(40px + env(safe-area-inset-bottom));width:54px;height:54px}
+  #flashBtn{right:34px;bottom:calc(116px + env(safe-area-inset-bottom));width:48px;height:48px}
+  #crouchBtn{right:108px;bottom:calc(111px + env(safe-area-inset-bottom));width:46px;height:46px}
+  #lookArea{position:absolute;right:0;top:20%;width:55%;height:55%;pointer-events:auto;touch-action:none}
+  #notePanel,#choicePanel,#endPanel,#pausePanel,#titleScreen,#loading{position:fixed;inset:0;z-index:12;display:flex;align-items:center;justify-content:center;background:rgba(1,3,5,.88);backdrop-filter:blur(8px);padding:22px}
+  #titleScreen{z-index:20;background:radial-gradient(ellipse at 50% 42%,rgba(27,37,41,.78),rgba(2,4,6,.98) 68%),linear-gradient(130deg,#111a1c,#020405)}
+  .titleCard{width:min(680px,94vw);text-align:center;padding:42px 24px 34px;border-top:1px solid rgba(216,198,155,.45);border-bottom:1px solid rgba(216,198,155,.25);position:relative}
+  .eyebrow{font:10px Arial,sans-serif;letter-spacing:.42em;text-transform:uppercase;color:#c2b48e;margin-bottom:24px}
+  h1{font:clamp(40px,9vw,80px)/.95 Georgia,serif;letter-spacing:.11em;font-weight:400;margin:0;color:#ece8dc;text-shadow:0 6px 28px #000}
+  .tagline{font:italic 16px/1.5 Georgia,serif;color:#aaa99f;margin:22px auto 30px;max-width:480px}
+  .mainBtn,.choiceBtn,.smallBtn{border:1px solid rgba(216,198,155,.62);background:rgba(180,155,105,.11);color:#f0e9d8;padding:14px 25px;font:11px Arial,sans-serif;letter-spacing:.2em;text-transform:uppercase;cursor:pointer;transition:.2s}
+  .mainBtn:hover,.choiceBtn:hover,.smallBtn:hover{background:rgba(216,198,155,.24);border-color:#ead5a6}
+  .hint{font:10px/1.7 Arial,sans-serif;letter-spacing:.06em;color:#858984;margin-top:22px}
+  .panel{width:min(650px,94vw);max-height:82vh;overflow:auto;padding:28px 28px 24px;background:linear-gradient(145deg,rgba(22,27,27,.97),rgba(6,9,10,.97));border:1px solid rgba(216,198,155,.35);box-shadow:0 24px 80px #000}
+  .panel .eyebrow{margin-bottom:13px}.panel h2{font:30px/1.15 Georgia,serif;font-weight:400;margin:0 0 17px;color:#f1eadb}
+  .panel p{font:16px/1.7 Georgia,serif;color:#c9c7bd;white-space:pre-line}
+  .panelActions{display:flex;justify-content:flex-end;gap:10px;margin-top:24px;flex-wrap:wrap}
+  #choicePanel .panel{width:min(760px,96vw)}
+  .choices{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:25px}
+  .choiceBtn{min-height:124px;text-align:left;letter-spacing:.05em;line-height:1.5;padding:20px}
+  .choiceBtn strong{display:block;font:20px Georgia,serif;margin-bottom:9px;letter-spacing:0}
+  #mobileNote{display:none}
+  #pauseBtn{position:fixed;right:12px;bottom:12px;z-index:9;display:none;pointer-events:auto;background:#05080999;color:#eee;border:1px solid #ffffff33;padding:9px 12px;font:10px Arial;letter-spacing:.1em}
+  #loading{z-index:30;font:11px Arial,sans-serif;letter-spacing:.2em;text-transform:uppercase;color:#d8c69b;display:none}
+  @media (max-width:700px){
+    #topHud{left:10px;top:max(9px,env(safe-area-inset-top));max-width:70vw;padding:8px 10px}
+    #objective{font-size:14px}#chapter{font-size:8px}
+    #inventory{top:auto;right:10px;bottom:calc(165px + env(safe-area-inset-bottom));max-width:44vw;gap:4px}
+    .inv{font-size:8px;padding:6px}
+    #prompt{bottom:calc(185px + env(safe-area-inset-bottom));font-size:11px}
+    #subtitle{bottom:calc(164px + env(safe-area-inset-bottom));font-size:16px;width:90vw}
+    #crosshair{width:5px;height:5px}
+    .choices{grid-template-columns:1fr}.choiceBtn{min-height:88px}
+    .panel{padding:22px 20px}
+  }
+  @media (pointer:coarse){#mobileControls{display:block}#pauseBtn{display:block}}
+</style>
+</head>
+<body>
+<canvas id="game"></canvas><div id="vignette"></div><div id="grain"></div><div id="letterbox"></div>
+<div id="hud">
+  <div id="topHud"><div id="chapter">CHAPTER I · THE JOURNEY</div><div id="objective">Find your way through the forest.</div></div>
+  <div id="inventory"></div><div id="crosshair"></div><div id="prompt"></div><div id="subtitle"></div><div id="cinemaLabel">A NIGHT IN THE WOODS</div>
+</div>
+<div id="mobileControls"><div id="stickBase"><div id="stick"></div></div><div id="lookArea"></div><button class="mBtn" id="interactBtn">USE</button><button class="mBtn" id="runBtn">RUN</button><button class="mBtn" id="flashBtn">LIGHT</button><button class="mBtn" id="crouchBtn">LOW</button></div>
+<button id="pauseBtn">PAUSE</button>
+<div id="titleScreen"><div class="titleCard"><div class="eyebrow">A FIRST-PERSON SURVIVAL HORROR EXPERIENCE</div><h1>THE LAST<br>NIGHT</h1><div class="tagline">Some things in the dark are not what they seem.<br>And some things are still waiting for morning.</div><button class="mainBtn" id="startBtn">BEGIN THE NIGHT</button><div class="hint">MOBILE: LEFT STICK TO MOVE · DRAG RIGHT SIDE TO LOOK · USE TO INTERACT<br>DESKTOP: WASD TO MOVE · MOUSE TO LOOK · E TO INTERACT · SHIFT TO RUN · F TOGGLE LIGHT</div></div></div>
+<div id="loading">Preparing the forest…</div>
+<div id="notePanel" style="display:none"><div class="panel"><div class="eyebrow">FOUND DOCUMENT</div><h2 id="noteTitle">A Note</h2><p id="noteText"></p><div class="panelActions"><button class="smallBtn" id="closeNote">CLOSE</button></div></div></div>
+<div id="choicePanel" style="display:none"><div class="panel"><div class="eyebrow">THE LAST DECISION</div><h2>What do you do?</h2><p>The morning light cuts across the staircase. The creature cannot cross it. The girl is looking at her father. You have only a few seconds to decide what happens next.</p><div class="choices"><button class="choiceBtn" id="rescueChoice"><strong>Take her with you</strong>Give the child a chance to leave the forest and enter the outside world.</button><button class="choiceBtn" id="leaveChoice"><strong>Leave her with her father</strong>Do not separate them. Leave the cottage alone.</button></div></div></div>
+<div id="endPanel" style="display:none"><div class="panel"><div class="eyebrow" id="endingLabel">ENDING</div><h2 id="endingTitle">The Road Beyond</h2><p id="endingText"></p><div class="panelActions"><button class="smallBtn" id="restartBtn">PLAY AGAIN</button></div></div></div>
+<div id="pausePanel" style="display:none"><div class="panel" style="max-width:420px;text-align:center"><div class="eyebrow">PAUSED</div><h2>The Last Night</h2><p>Take a breath. The forest is still there.</p><div class="panelActions" style="justify-content:center"><button class="smallBtn" id="resumeBtn">RESUME</button><button class="smallBtn" id="restartBtn2">RESTART</button></div></div></div>
+
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.161.0/build/three.module.js';
+
+// THE LAST NIGHT — compact, single-file browser prototype.
+// Visuals, rain, lighting and cutscenes are generated in-engine; no external art assets are required.
+
+const canvas=document.querySelector('#game');
+const $=s=>document.querySelector(s);
+const isTouch=('ontouchstart' in window)||navigator.maxTouchPoints>0;
+let renderer,scene,camera,clock;
+let worldMode='forest',phase='title',paused=false,cutscene=null,dialogueTimer=0;
+let player={x:0,z:1,yaw:0,pitch:0,eye:1.68,speed:3.0,hidden:false,crouch:false};
+let keys={},moveStick={x:0,y:0},lookTouch=null,runHeld=false;
+let flashlightOn=true,flashlightCharge=100,flashlight,flashPoint,ambient,moon,dayLight;
+let forestGroup,houseGroup,basementGroup,creature,creatureParts=[],girl;
+let interactables=[],colliders=[],rainGeo,rainPoints,rainVel=[],trees=[];
+let currentTarget=null,inventory={key1:false,key2:false,basementKey:false,batteries:0,digits:[]},gameTime=0,dawn=0;
+let firstNoteRead=false,secondNoteRead=false,basementOpened=false,girlFound=false,endingStarted=false;
+let lastNoise={x:0,z:0,t:0},aiState='dormant',aiTimer=0,aiSearchPoint={x:0,z:0};
+let audioCtx=null,ambientNodes=[],soundEnabled=true;
+const mat={};
+
+function setObjective(chapter,text){$('#chapter').textContent=chapter;$('#objective').textContent=text;}
+function subtitle(text,duration=3){const el=$('#subtitle');el.textContent=text;el.classList.add('show');dialogueTimer=duration;}
+function toast(text){subtitle(text,2.3);}
+function addInv(text){const tag=document.createElement('span');tag.className='inv';tag.textContent=text;$('#inventory').appendChild(tag);}
+function refreshInventory(){const el=$('#inventory');el.innerHTML='';if(inventory.key1)addInv('Ground key');if(inventory.key2)addInv('Upstairs key');if(inventory.basementKey)addInv('Basement key');if(inventory.batteries)addInv('Batteries ×'+inventory.batteries);if(inventory.digits.length)addInv('Digits '+inventory.digits.slice().sort((a,b)=>a-b).join(' · '));addInv('Light '+Math.ceil(flashlightCharge)+'%');}
+function vec(x,y,z){return new THREE.Vector3(x,y,z)}
+function matBasic(color,rough=.8,metal=0){return new THREE.MeshStandardMaterial({color,roughness:rough,metalness:metal});}
+function box(parent,x,y,z,w,h,d,material,cast=true,receive=true){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material);m.position.set(x,y,z);m.castShadow=cast;m.receiveShadow=receive;parent.add(m);return m;}
+function cylinder(parent,x,y,z,r1,r2,h,material,seg=8){const m=new THREE.Mesh(new THREE.CylinderGeometry(r1,r2,h,seg),material);m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;parent.add(m);return m;}
+function sphere(parent,x,y,z,sx,sy,sz,material,seg=12){const m=new THREE.Mesh(new THREE.SphereGeometry(1,seg,Math.max(8,seg>>1)),material);m.position.set(x,y,z);m.scale.set(sx,sy,sz);m.castShadow=true;m.receiveShadow=true;parent.add(m);return m;}
+function makeCanvasTexture(kind){
+  const c=document.createElement('canvas');c.width=c.height=512;const ctx=c.getContext('2d');
+  if(kind==='wood'){ctx.fillStyle='#392c21';ctx.fillRect(0,0,512,512);for(let i=0;i<220;i++){const y=Math.random()*512;ctx.strokeStyle=`rgba(${80+Math.random()*65|0},${53+Math.random()*40|0},${35+Math.random()*24|0},${.12+Math.random()*.3})`;ctx.lineWidth=1+Math.random()*4;ctx.beginPath();ctx.moveTo(0,y);ctx.bezierCurveTo(130,y-8,330,y+12,512,y+(Math.random()-.5)*20);ctx.stroke();}}
+  else if(kind==='plaster'){ctx.fillStyle='#555047';ctx.fillRect(0,0,512,512);for(let i=0;i<16000;i++){const v=70+Math.random()*65;ctx.fillStyle=`rgba(${v|0},${(v*.94)|0},${(v*.82)|0},${Math.random()*.15})`;ctx.fillRect(Math.random()*512,Math.random()*512,1+Math.random()*4,1+Math.random()*4);}}
+  else if(kind==='ground'){ctx.fillStyle='#151b18';ctx.fillRect(0,0,512,512);for(let i=0;i<15000;i++){const v=20+Math.random()*42;ctx.fillStyle=`rgba(${v|0},${(v*1.2)|0},${(v*.8)|0},${Math.random()*.3})`;ctx.fillRect(Math.random()*512,Math.random()*512,1+Math.random()*4,1+Math.random()*3);}}
+  else if(kind==='path'){ctx.fillStyle='#332f29';ctx.fillRect(0,0,512,512);for(let i=0;i<9000;i++){const v=55+Math.random()*70;ctx.fillStyle=`rgba(${v|0},${(v*.93)|0},${(v*.78)|0},${Math.random()*.27})`;ctx.beginPath();ctx.ellipse(Math.random()*512,Math.random()*512,1+Math.random()*4,1+Math.random()*2,Math.random(),0,Math.PI*2);ctx.fill();}}
+  const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.colorSpace=THREE.SRGBColorSpace;return t;
+}
+function makeMaterialSet(){
+  mat.bark=new THREE.MeshStandardMaterial({map:makeCanvasTexture('wood'),color:0x76604a,roughness:1});
+  mat.plaster=new THREE.MeshStandardMaterial({map:makeCanvasTexture('plaster'),color:0x9a907a,roughness:.95});
+  mat.wood=new THREE.MeshStandardMaterial({map:makeCanvasTexture('wood'),color:0x8a6b4b,roughness:.86});
+  mat.floor=new THREE.MeshStandardMaterial({map:makeCanvasTexture('wood'),color:0x76634d,roughness:.92});
+  mat.ground=new THREE.MeshStandardMaterial({map:makeCanvasTexture('ground'),color:0x465047,roughness:1});
+  mat.path=new THREE.MeshStandardMaterial({map:makeCanvasTexture('path'),color:0x82796b,roughness:1});
+  mat.leaf=[0x172522,0x20302b,0x26382e,0x1b2925].map(c=>new THREE.MeshStandardMaterial({color:c,roughness:1}));
+  mat.black=matBasic(0x080b0c,1);mat.metal=matBasic(0x343a3a,.45,.62);mat.glass=new THREE.MeshStandardMaterial({color:0x20323a,roughness:.15,metalness:.2,transparent:true,opacity:.42});
+}
+function makeTree(parent,x,z,scale=1){
+  const g=new THREE.Group();g.position.set(x,0,z);g.scale.setScalar(scale);parent.add(g);
+  const height=7+Math.random()*5; cylinder(g,0,height/2,0,.25,.48,height,mat.bark,7);
+  for(let i=0;i<4;i++){const y=height*(.42+i*.14);const r=2.1-i*.35;const cone=new THREE.Mesh(new THREE.ConeGeometry(r,3.4,7),mat.leaf[Math.random()*mat.leaf.length|0]);cone.position.set((Math.random()-.5)*.5,y,0);cone.castShadow=true;g.add(cone);}
+  // broad roots make the tree line feel grounded
+  for(let i=0;i<4;i++){const a=i*Math.PI/2;const root=box(g,Math.cos(a)*.55,.18,Math.sin(a)*.55,.22,.35,1.25,mat.bark);root.rotation.y=a;}
+  trees.push(g);return g;
+}
+function addBoundaryBush(parent,x,z,side){
+  const g=new THREE.Group();g.position.set(x,0,z);parent.add(g);
+  for(let i=0;i<4;i++)sphere(g,(Math.random()-.5)*1.1,.7+Math.random()*.45,(Math.random()-.5)*1.1,1.1,.85,1.2,mat.leaf[i%mat.leaf.length],9);
+  cylinder(g,0,.55,0,.12,.18,1.1,mat.bark,6);
+}
+function createForest(){
+  forestGroup=new THREE.Group();scene.add(forestGroup);
+  const ground=new THREE.Mesh(new THREE.PlaneGeometry(160,180),mat.ground);ground.rotation.x=-Math.PI/2;ground.position.set(0,-.22,-18);ground.receiveShadow=true;forestGroup.add(ground);
+  const path=new THREE.Mesh(new THREE.PlaneGeometry(6.2,76),mat.path);path.rotation.x=-Math.PI/2;path.position.set(0,-.13,-13);path.receiveShadow=true;forestGroup.add(path);
+  // puddles and wheel tracks along the only traversable route
+  for(let i=0;i<15;i++){const puddle=new THREE.Mesh(new THREE.CircleGeometry(.3+Math.random()*.6,12),new THREE.MeshStandardMaterial({color:0x1c292b,metalness:.25,roughness:.18,transparent:true,opacity:.65}));puddle.rotation.x=-Math.PI/2;puddle.position.set((Math.random()-.5)*4.2,-.115,17-i*4.8+Math.random()*2);forestGroup.add(puddle);}
+  // Dense tree walls. The player is guided along the clear road corridor.
+  const treeStep=isTouch?4.2:3.1,treeRows=isTouch?3:4;
+  for(let z=35;z>-78;z-=treeStep){for(const side of [-1,1]){for(let row=0;row<treeRows;row++){const x=side*(6.8+row*4.7+Math.random()*2.3);makeTree(forestGroup,x,z+(Math.random()-.5)*3,.75+Math.random()*.72);}}}
+  for(let z=32;z>-61;z-=2.3){for(const side of [-1,1])addBoundaryBush(forestGroup,side*4.25,z,side);}
+  // A few fallen trunks and roots make the tree wall read as terrain, not a videogame fence.
+  for(const side of [-1,1]){for(let i=0;i<7;i++){const trunk=cylinder(forestGroup,side*(5.8+Math.random()*2),.3,-8-i*8,.24,.3,5,mat.bark,7);trunk.rotation.z=Math.PI/2+(Math.random()-.5)*.3;}}
+  makeCar();makeCottageExterior();createRain();
+}
+let carGroup,carWreck;
+function makeCar(){
+  carGroup=new THREE.Group();carGroup.position.set(0,0,12);forestGroup.add(carGroup);
+  const body=matBasic(0x26343a,.45,.35),rubber=matBasic(0x090b0d,.95),chrome=matBasic(0x697276,.25,.75);
+  box(carGroup,0,.75,0,3.4,.8,5.6,body);box(carGroup,0,1.55,-.25,2.8,1.1,2.7,mat.glass,false,false);
+  box(carGroup,0,1.12,2.82,3.2,.18,.15,chrome);box(carGroup,0,1.12,-2.82,3.2,.18,.15,chrome);
+  for(const x of [-1.72,1.72])for(const z of [-1.8,1.8]){const wh=cylinder(carGroup,x,.48,z,.52,.52,.25,rubber,16);wh.rotation.z=Math.PI/2;}
+  const lampmat=new THREE.MeshStandardMaterial({color:0xffe3a8,emissive:0xffa83d,emissiveIntensity:1.4});for(const x of [-1.1,1.1])box(carGroup,x,.9,2.87,.55,.26,.08,lampmat,false,false);
+  // car shell after the incident
+  carWreck=new THREE.Group();carWreck.position.set(2.15,0,10);forestGroup.add(carWreck);carWreck.rotation.y=.8;
+  const crushed=box(carWreck,0,.55,0,3.2,.55,5.4,body);crushed.rotation.z=.16;crushed.rotation.x=.12;
+  const roof=box(carWreck,0,1.25,-.3,2.65,.35,2.5,body);roof.rotation.z=.25;
+  for(const x of [-1.65,1.65])for(const z of [-1.8,1.8]){const wh=cylinder(carWreck,x,.4,z,.5,.5,.24,rubber,12);wh.rotation.z=Math.PI/2;wh.rotation.x=.3;}
+  carWreck.visible=false;
+  for(let i=0;i<7;i++){const slime=sphere(carWreck, -2+Math.random()*4,.03, -4+Math.random()*8,.18,.035,.5,matBasic(0x111b18,.12,.08),10);slime.rotation.y=Math.random()*Math.PI;}
+}
+function makeCottageExterior(){
+  const g=new THREE.Group();g.position.set(0,0,-42);forestGroup.add(g);
+  const stone=matBasic(0x3c3a34,.94),wood=mat.wood;
+  // foundation and exterior walls
+  box(g,0,.15,0,19,.35,25,stone);
+  box(g,-9.15,2.55,0,.55,5.1,25,mat.plaster);box(g,9.15,2.55,0,.55,5.1,25,mat.plaster);
+  box(g,0,2.55,-12.2,18,.5,.6,mat.plaster);
+  box(g,-5.2,2.55,12.2,7.6,5.1,.55,mat.plaster);box(g,5.2,2.55,12.2,7.6,5.1,.55,mat.plaster);
+  box(g,0,4.95,12.2,2.8,.5,.55,mat.plaster);
+  // steep weathered roof panels
+  const roof1=box(g,-4.45,6.5,0,10,.45,27,matBasic(0x242a28,.95));roof1.rotation.z=-.51;
+  const roof2=box(g,4.45,6.5,0,10,.45,27,matBasic(0x242a28,.95));roof2.rotation.z=.51;
+  box(g,0,8.88,0,.55,.55,27,matBasic(0x171e1d,.95));
+  // doorway frame and battered door
+  box(g,-1.5,1.55,12.05,.18,3.2,.35,wood);box(g,1.5,1.55,12.05,.18,3.2,.35,wood);box(g,0,3.12,12.05,3.15,.18,.35,wood);
+  const door=box(g,0,1.48,12.0,2.75,2.95,.16,matBasic(0x29241e,.9));door.rotation.y=0;
+  const winMat=mat.glass;
+  for(const x of [-6.5,6.5]){box(g,x,2.2,12.0,1.6,1.7,.12,winMat,false,false);box(g,x,2.2,11.91,.12,1.8,.15,wood);box(g,x,2.2,11.91,1.7,.12,.15,wood);}
+  const porch=box(g,0,.2,13.2,6,.35,2.8,wood);porch.receiveShadow=true;
+  for(const x of [-2.6,2.6])cylinder(g,x,1.1,14.15,.16,.19,2.1,wood,8);
+  // faint warm light over door
+  const lamp=new THREE.PointLight(0xb38a50,1.7,10,2);lamp.position.set(0,3.6,12);g.add(lamp);
+  const bulb=sphere(g,0,3.45,11.9,.12,.12,.12,new THREE.MeshStandardMaterial({color:0xffd99a,emissive:0xffa43b,emissiveIntensity:1.2}),8);
+}
+function createRain(){
+  const count=isTouch?900:1800;const arr=new Float32Array(count*3);rainVel=[];
+  for(let i=0;i<count;i++){arr[i*3]=(Math.random()-.5)*44;arr[i*3+1]=Math.random()*24;arr[i*3+2]=(Math.random()-.5)*74;rainVel.push(15+Math.random()*12);}
+  rainGeo=new THREE.BufferGeometry();rainGeo.setAttribute('position',new THREE.BufferAttribute(arr,3));
+  const rainMat=new THREE.PointsMaterial({color:0xaabac3,size:isTouch?.045:.055,transparent:true,opacity:.5,depthWrite:false});rainPoints=new THREE.Points(rainGeo,rainMat);forestGroup.add(rainPoints);
+}
+function createHouse(){
+  houseGroup=new THREE.Group();scene.add(houseGroup);
+  const wall=mat.plaster,wood=mat.wood,dark=matBasic(0x201e19,.96),floorMat=mat.floor;
+  // Ground floor footprint: x -9..9, z -54..-30
+  const floor=box(houseGroup,0,-.16,-42,18,.32,24,floorMat);floor.receiveShadow=true;
+  // Outer walls: front has an entrance opening; back and sides are solid.
+  box(houseGroup,-9,2.25,-42,.35,4.5,24,wall);box(houseGroup,9,2.25,-42,.35,4.5,24,wall);
+  box(houseGroup,0,2.25,-54,18,.35,4.5,wall);
+  box(houseGroup,-5.95,2.25,-30,6.1,.35,4.5,wall);box(houseGroup,5.95,2.25,-30,6.1,.35,4.5,wall);
+  // Main hall partitions, with broad openings to kitchen and right room.
+  box(houseGroup,-3.15,1.9,-34.8,.22,3.8,7.4,wall);box(houseGroup,-3.15,1.9,-49.4,.22,3.8,9.2,wall);
+  box(houseGroup,3.15,1.9,-34.5,.22,3.8,6.8,wall);box(houseGroup,3.15,1.9,-49.4,.22,3.8,9.2,wall);
+  // Door lintels and lower walls around the stair-side utility room.
+  // A narrow locked utility-room door is built into the wall beside the stairwell.
+  // upper floor and two bedrooms, with a central corridor/stair landing
+  box(houseGroup,0,4.08,-50.6,18,.28,6.8,floorMat);
+  box(houseGroup,-9,6.35,-50.6,.35,4.5,6.8,wall);box(houseGroup,9,6.35,-50.6,.35,4.5,6.8,wall);box(houseGroup,0,6.35,-54,18,.35,.3,wall);
+  box(houseGroup,0,6.0,-47.2,18,.35,.3,wall);
+  box(houseGroup,0,6.05,-48.45,.22,3.9,1.1,wall);box(houseGroup,0,6.05,-52.9,.22,3.9,2.2,wall);
+  // stair run; the invisible walking ramp is matched by visible individual steps.
+  for(let i=0;i<10;i++){const st=box(houseGroup,0,.2+i*.4,-43.25-i*.51,2.6,.35,.62,wood);st.receiveShadow=true;}
+  // Utility room door (key 1) by the bottom of the stairs.
+  const utilityDoor=box(houseGroup,-2.55,1.45,-45.7,1.25,2.9,.12,dark);utilityDoor.userData.kind='utilityDoor';
+  // upstairs room 2 door (key 2)
+  const upperDoor=box(houseGroup,0,5.55,-50.4,.12,2.8,1.8,dark);upperDoor.userData.kind='upperDoor';
+  // basement door in the right-side ground-floor room
+  const basementDoor=box(houseGroup,8.0,1.2,-43.7,.12,2.4,1.9,dark);basementDoor.userData.kind='basementDoor';
+  // Closets, furniture, kitchen counters, table, old armchairs.
+  box(houseGroup,-6.0,.75,-36.8,2.2,1.5,.8,wood);box(houseGroup,-6.0,1.55,-36.8,2.25,.12,.85,dark);
+  box(houseGroup,6.3,.8,-36.9,2.5,1.6,.8,wood);box(houseGroup,6.3,1.65,-36.9,2.7,.14,.95,dark);
+  box(houseGroup,0,.65,-38.5,3.3,1.3,1.5,wood);box(houseGroup,0,1.35,-38.5,3.4,.12,1.6,dark);
+  // kitchen sink and cupboards
+  box(houseGroup,-7.3,.95,-43.2,2.6,1.8,.8,wood);box(houseGroup,-7.3,1.9,-43.2,2.8,.16,1.0,dark);
+  box(houseGroup,-7.4,1.65,-48.7,2.3,1.1,.7,wood);
+  // staircase banister
+  for(const side of [-1,1]){for(let i=0;i<7;i++){const post=cylinder(houseGroup,side*1.5,.4+i*.5,-43.6-i*.62,.055,.055,1.2,wood,6);post.position.y=.55+i*.46;}const rail=box(houseGroup,side*1.5,2.45,-45.2,.12,.15,5.8,wood);rail.rotation.x=.62;}
+  // Windows: dark glass with wood muntins.
+  for(const p of [{x:-8.78,z:-37},{x:8.78,z:-37},{x:-5.5,z:-30.18},{x:5.5,z:-30.18}]){
+    const w=box(houseGroup,p.x,2.35,p.z, p.x===-5.5||p.x===5.5?2.0:.12,1.6,p.x===-5.5||p.x===5.5?.12:1.7,mat.glass,false,false);
+  }
+  // family photograph, framed and visibly lit by flashlight.
+  const photoCanvas=document.createElement('canvas');photoCanvas.width=256;photoCanvas.height=180;const ctx=photoCanvas.getContext('2d');ctx.fillStyle='#c7b99a';ctx.fillRect(0,0,256,180);ctx.fillStyle='#47483e';ctx.fillRect(0,0,256,180);ctx.fillStyle='#b7a98c';ctx.fillRect(13,12,230,156);ctx.fillStyle='#403d37';ctx.fillRect(20,20,216,140);
+  for(const [x,y,r,c] of [[80,75,23,'#d7c4a0'],[130,70,27,'#c6b18d'],[177,92,18,'#d2c19c']]){ctx.fillStyle=c;ctx.beginPath();ctx.arc(x,y,r,0,7);ctx.fill();ctx.fillStyle='#504d46';ctx.fillRect(x-r*.72,y+r*.6,r*1.45,43);}
+  ctx.fillStyle='#ded0b0';ctx.font='13px Georgia';ctx.fillText('THE FAMILY',78,157);
+  const photoTex=new THREE.CanvasTexture(photoCanvas);photoTex.colorSpace=THREE.SRGBColorSpace;
+  const photoMat=new THREE.MeshStandardMaterial({map:photoTex,roughness:.8});
+  box(houseGroup,-2.55,2.1,-35.0,.95,1.12,.12,wood);const photo=new THREE.Mesh(new THREE.PlaneGeometry(.82,.62),photoMat);photo.position.set(-2.55,2.13,-34.92);houseGroup.add(photo);
+  // Ceiling beams make the rooms feel less like empty test geometry.
+  for(let z=-32.5;z>-54;z-=4.3){box(houseGroup,0,4.25,z,18,.16,.22,matBasic(0x453a2c,.95));}
+  createCabinets();createDocuments();createDigits();createCloset();createInteractableDoors(utilityDoor,upperDoor,basementDoor);
+  houseGroup.visible=false;
+}
+function addInteract(obj,type,label,data={}){interactables.push({obj,type,label,data,active:true});return obj;}
+function createCabinets(){
+  const sets=[
+    {x:-5.8,z:-35.7,y:0,contents:['key1',null,null]},
+    {x:-7.2,z:-44.7,y:0,contents:['key2','battery',null]},
+    {x:6.3,z:-39.2,y:0,contents:[null,'basementKey',null]},
+    {x:-6.0,z:-50.1,y:4.25,contents:[null,null,null]}
+  ];let drawerNo=0;
+  for(const s of sets){
+    box(houseGroup,s.x,s.y+.75,s.z,1.65,1.55,.75,mat.wood);
+    for(let i=0;i<3;i++){
+      const y=s.y+.28+i*.47;const front=box(houseGroup,s.x,y,s.z+.405,1.48,.39,.1,matBasic(0x5b4430,.88));
+      const handle=sphere(houseGroup,s.x,y,s.z+.48,.055,.055,.055,mat.metal,8);
+      const content=s.contents[i];const id=drawerNo++;
+      addInteract(front,'drawer',`Search drawer ${id+1}`,{id,content,opened:false,handle});
+    }
+  }
+}
+function createDocuments(){
+  const paper=matBasic(0xd4c8a7,.95),paperDark=matBasic(0x786d57,.98);
+  const note1=box(houseGroup,-2.55,.9,-35.9,.62,.04,.82,paper);note1.rotation.y=.08;
+  addInteract(note1,'note1','Read the folded note');
+  const note2=box(houseGroup,-5.0,4.55,-51.2,.68,.04,.9,paper);note2.rotation.y=-.15;
+  addInteract(note2,'note2','Read the second note');
+  // small desk beside the second note
+  box(houseGroup,-5.5,4.35,-51.4,1.6,.22,1.1,mat.wood);box(houseGroup,-6.15,4.0,-51.4,.12,.7,.12,mat.wood);box(houseGroup,-4.85,4.0,-51.4,.12,.7,.12,mat.wood);
+  addInteract(photoTarget(),'photo','Examine the family photograph');
+}
+function photoTarget(){const o=new THREE.Object3D();o.position.set(-2.55,2.1,-34.8);houseGroup.add(o);return o;}
+function createDigits(){
+  const places=[{x:-8.78,y:2.2,z:-45.3,n:'3'},{x:7.0,y:2.25,z:-48.8,n:'0'},{x:-5.5,y:5.9,z:-53.75,n:'4'}];
+  for(const p of places){const c=document.createElement('canvas');c.width=128;c.height=128;const cx=c.getContext('2d');cx.clearRect(0,0,128,128);cx.strokeStyle='#3e2d20';cx.lineWidth=5;cx.font='bold 72px Georgia';cx.fillStyle='#49392b';cx.fillText(p.n,42,88);const tex=new THREE.CanvasTexture(c);const m=new THREE.MeshBasicMaterial({map:tex,transparent:true,depthWrite:false});const plane=new THREE.Mesh(new THREE.PlaneGeometry(.42,.48),m);plane.position.set(p.x,p.y,p.z);if(p.x>0&&p.z<-50)plane.rotation.y=Math.PI;else if(p.x<0)plane.rotation.y=Math.PI/2;houseGroup.add(plane);addInteract(plane,'digit',`Inspect the scratched digit ${p.n}`,{digit:p.n});}
+}
+function createCloset(){
+  const x=-7.5,z=-50.4,y=4.25;
+  box(houseGroup,x,y+1.15,z,1.65,2.3,.9,mat.wood);box(houseGroup,x-.42,y+1.15,z+.49,.78,2.2,.08,matBasic(0x443526,.9));
+  const door=box(houseGroup,x+.42,y+1.15,z+.5,.78,2.2,.08,matBasic(0x30251e,.9));
+  addInteract(door,'closet','Hide inside the wardrobe',{closed:true});
+}
+function createInteractableDoors(utility,upper,basement){
+  addInteract(utility,'utilityDoor','Open the locked storage room');addInteract(upper,'upperDoor','Open the upstairs locked room');addInteract(basement,'basementDoor','Examine the basement door');
+  const entrance=new THREE.Object3D();entrance.position.set(0,1.5,-29.9);houseGroup.add(entrance);addInteract(entrance,'entrance','Enter the cottage');
+}
+function createBasement(){
+  basementGroup=new THREE.Group();basementGroup.position.set(0,0,100);scene.add(basementGroup);
+  const concrete=matBasic(0x4b4a43,.95),floor=matBasic(0x393b36,.98),wood=mat.wood;
+  box(basementGroup,0,-.2,0,14,.4,16,floor);
+  box(basementGroup,-7,2.1,0,.3,4.2,16,concrete);box(basementGroup,7,2.1,0,.3,4.2,16,concrete);
+  box(basementGroup,0,2.1,-8,14,.3,4.2,concrete);box(basementGroup,0,2.1,8,14,.3,4.2,concrete);
+  // Low ceiling beams and a warm practical bulb.
+  box(basementGroup,0,4.2,0,14,.25,16,matBasic(0x222521));
+  const bulb=new THREE.PointLight(0xb98b56,2.2,15,2);bulb.position.set(0,3.6,0);basementGroup.add(bulb);sphere(basementGroup,0,3.45,0,.1,.1,.1,new THREE.MeshStandardMaterial({color:0xffd8a2,emissive:0xffa33b,emissiveIntensity:1.4}),8);
+  // child's living space: small bed, shelf, toys, drawings and food.
+  box(basementGroup,-3,.42,-3.7,3.4,.55,2.3,matBasic(0x5e473b,.9));box(basementGroup,-3,.78,-3.7,3.25,.22,2.15,matBasic(0xb6a58c,.95));box(basementGroup,-3,1.1,-4.55,1.5,.35,.4,matBasic(0xcac0a8,.95));
+  box(basementGroup,4,1.15,-4.8,2.6,2.3,.65,wood);for(let i=0;i<4;i++)box(basementGroup,4,1.0+i*.48,-4.42,2.2,.07,.08,matBasic(0x4b4030));
+  // toy blocks and stuffed animal silhouette
+  for(let i=0;i<7;i++){const b=box(basementGroup,-4.5+(i%3)*.48,.2,-1.2+Math.floor(i/3)*.5,.38,.38,.38,matBasic([0x8b5345,0x81734e,0x526c67][i%3],.9));b.rotation.y=Math.random()*.5;}
+  sphere(basementGroup,-1.1,.35,-2.0,.36,.28,.3,matBasic(0x80684e));sphere(basementGroup,-1.35,.58,-2.1,.24,.22,.22,matBasic(0x80684e));
+  box(basementGroup,4,.6,2.8,2.3,1.2,1.6,wood);box(basementGroup,4,1.25,2.8,2.5,.15,1.8,matBasic(0x62513e));
+  // child's drawings on the back wall
+  for(let i=0;i<3;i++){const c=document.createElement('canvas');c.width=128;c.height=128;const cx=c.getContext('2d');cx.fillStyle='#d9d1b7';cx.fillRect(0,0,128,128);cx.strokeStyle=['#8b5445','#61716a','#997d4e'][i];cx.lineWidth=5;cx.beginPath();cx.arc(64,60,25+i*4,0,Math.PI*2);cx.stroke();cx.beginPath();cx.moveTo(20,105);cx.lineTo(100,105);cx.stroke();const tex=new THREE.CanvasTexture(c);const m=new THREE.Mesh(new THREE.PlaneGeometry(.65,.7),new THREE.MeshBasicMaterial({map:tex}));m.position.set(-4+i*1.3,2.2,-7.82);basementGroup.add(m);}
+  girl=createGirl();girl.position.set(0,0,-2.9);basementGroup.add(girl);
+  const girlTrigger=new THREE.Object3D();girlTrigger.position.set(0,1,-2.7);basementGroup.add(girlTrigger);addInteract(girlTrigger,'girl','Speak to the little girl');
+  const exit=new THREE.Object3D();exit.position.set(0,1,7.2);basementGroup.add(exit);addInteract(exit,'basementExit','Return upstairs');
+  basementGroup.visible=false;
+}
+function createGirl(){
+  const g=new THREE.Group();const dress=matBasic(0x65736c,.92),skin=matBasic(0xc9a98d,.92),hair=matBasic(0x46382c,.95);
+  cylinder(g,0,.72,0,.25,.34,1.05,dress,10);sphere(g,0,1.4,0,.25,.27,.25,skin,12);sphere(g,0,1.58,-.02,.27,.2,.28,hair,12);
+  sphere(g,-.25,1.42,0,.12,.22,.16,hair,10);sphere(g,.25,1.42,0,.12,.22,.16,hair,10);
+  for(const x of [-.35,.35]){const arm=cylinder(g,x,.85,0,.08,.1,.6,dress,8);arm.rotation.z=x<0?-.25:.25;}
+  for(const x of [-.14,.14])cylinder(g,x,.18,0,.08,.09,.38,matBasic(0x5a5046),8);
+  return g;
+}
+function createCreature(){
+  creature=new THREE.Group();creature.visible=false;scene.add(creature);
+  const flesh=new THREE.MeshStandardMaterial({color:0x282d2b,roughness:.38,metalness:.08});const wet=new THREE.MeshStandardMaterial({color:0x101715,roughness:.13,metalness:.12});const cloth=matBasic(0x171b1a,.95);
+  const torso=sphere(creature,0,2.15,0,.67,1.05,.42,flesh,16);torso.rotation.z=-.07;
+  const chest=sphere(creature,0,2.7,-.02,.8,.65,.47,flesh,14);
+  const neck=cylinder(creature,0,3.36,0,.2,.28,.55,flesh,10);
+  const head=sphere(creature,.03,3.83,-.04,.36,.5,.34,flesh,16);head.rotation.z=.13;
+  // A human outline distorted by scale and proportions, not an animal silhouette.
+  for(const side of [-1,1]){
+    const arm=new THREE.Group();arm.position.set(side*.75,2.7,0);creature.add(arm);const upper=cylinder(arm,side*.08,-.55,0,.2,.28,1.2,flesh,12);upper.rotation.z=side*-.12;const fore=cylinder(arm,side*.13,-1.42,-.03,.17,.22,1.0,flesh,12);fore.rotation.z=side*-.08;const hand=sphere(arm,side*.15,-1.95,-.04,.24,.32,.16,wet,12);for(let f=0;f<4;f++)cylinder(arm,side*.15+(f-1.5)*.105,-2.22,-.05,.055,.045,.35,wet,7);creatureParts.push({kind:'arm',mesh:arm,side});
+    const leg=new THREE.Group();leg.position.set(side*.34,.9,0);creature.add(leg);cylinder(leg,0,-.55,0,.25,.3,1.1,cloth,10);cylinder(leg,0,-1.35,.05,.18,.24,.8,flesh,10);sphere(leg,0,-1.78,.25,.3,.18,.55,wet,10);creatureParts.push({kind:'leg',mesh:leg,side});
+  }
+  // Small cold eyes catch the flashlight.
+  const eyeMat=new THREE.MeshStandardMaterial({color:0xb5b19a,emissive:0x514b36,emissiveIntensity:.6});sphere(creature,-.14,3.9,-.34,.045,.06,.035,eyeMat,8);sphere(creature,.16,3.9,-.34,.045,.06,.035,eyeMat,8);
+  // Dark, viscous patches along its feet.
+  for(const x of [-.35,.35])sphere(creature,x,-.04,.2,.35,.08,.42,wet,10);
+  creature.userData.body=torso;
+}
+function setupLighting(){
+  ambient=new THREE.HemisphereLight(0x7b8c91,0x10130f,.48);scene.add(ambient);
+  moon=new THREE.DirectionalLight(0x8195b0,.75);moon.position.set(-12,24,12);moon.castShadow=true;moon.shadow.mapSize.set(isTouch?1024:2048,isTouch?1024:2048);moon.shadow.camera.left=-35;moon.shadow.camera.right=35;moon.shadow.camera.top=35;moon.shadow.camera.bottom=-35;scene.add(moon);
+  dayLight=new THREE.DirectionalLight(0xffd7a2,0);dayLight.position.set(8,18,-34);scene.add(dayLight);
+  flashlight=new THREE.SpotLight(0xffedcf,190,58,Math.PI/7.4,.44,1.1);flashlight.position.set(0,0,0);flashlight.target.position.set(0,0,-1);flashlight.castShadow=false;camera.add(flashlight);camera.add(flashlight.target);
+  flashPoint=new THREE.PointLight(0xffdca8,2.4,5,2);flashPoint.position.set(0,0,0);camera.add(flashPoint);
+}
+function init(){
+  renderer=new THREE.WebGLRenderer({canvas,antialias:!isTouch,alpha:false,powerPreference:'high-performance'});
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,isTouch?1.35:1.8));renderer.setSize(window.innerWidth,window.innerHeight);
+  renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.28;
+  scene=new THREE.Scene();scene.background=new THREE.Color(0x10181b);scene.fog=new THREE.FogExp2(0x11191b,.018);
+  camera=new THREE.PerspectiveCamera(73,window.innerWidth/window.innerHeight,.05,180);camera.rotation.order='YXZ';
+  clock=new THREE.Clock();makeMaterialSet();setupLighting();createForest();createHouse();createBasement();createCreature();
+  player.x=0;player.z=1;camera.position.set(0,1.68,1);
+  window.addEventListener('resize',onResize);
+  renderer.setAnimationLoop(gameTick);
+}
+function onResize(){if(!renderer)return;camera.aspect=window.innerWidth/window.innerHeight;camera.updateProjectionMatrix();renderer.setSize(window.innerWidth,window.innerHeight);renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,isTouch?1.35:1.8));}
+
+// Audio is procedural so the game does not rely on external sound files.
+function startAudio(){if(audioCtx||!soundEnabled)return;try{audioCtx=new (window.AudioContext||window.webkitAudioContext)();const master=audioCtx.createGain();master.gain.value=.14;master.connect(audioCtx.destination);const osc=audioCtx.createOscillator();osc.type='sine';osc.frequency.value=46;const filter=audioCtx.createBiquadFilter();filter.type='lowpass';filter.frequency.value=110;const g=audioCtx.createGain();g.gain.value=.16;osc.connect(filter);filter.connect(g);g.connect(master);osc.start();ambientNodes.push({osc,g});const buffer=audioCtx.createBuffer(1,audioCtx.sampleRate*2,audioCtx.sampleRate);const data=buffer.getChannelData(0);for(let i=0;i<data.length;i++)data[i]=(Math.random()*2-1)*.35;const noise=audioCtx.createBufferSource();noise.buffer=buffer;noise.loop=true;const lp=audioCtx.createBiquadFilter();lp.type='lowpass';lp.frequency.value=700;const ng=audioCtx.createGain();ng.gain.value=.11;noise.connect(lp);lp.connect(ng);ng.connect(master);noise.start();ambientNodes.push({noise,ng});}catch(e){console.warn('Audio unavailable',e);}}
+function oneShot(freq=90,dur=.16,type='sine',vol=.08){if(!audioCtx||!soundEnabled)return;const o=audioCtx.createOscillator(),g=audioCtx.createGain();o.type=type;o.frequency.setValueAtTime(freq,audioCtx.currentTime);o.frequency.exponentialRampToValueAtTime(Math.max(25,freq*.55),audioCtx.currentTime+dur);g.gain.setValueAtTime(vol,audioCtx.currentTime);g.gain.exponentialRampToValueAtTime(.001,audioCtx.currentTime+dur);o.connect(g);g.connect(audioCtx.destination);o.start();o.stop(audioCtx.currentTime+dur+.02);}
+function footsteps(speed){if(Math.random()<.12){oneShot(48+Math.random()*20,.07,'triangle',speed>4?.035:.018);}}
+
+// Camera-scripted in-engine cinematics.
+function startCutscene(steps,onDone,letterbox=true){
+  cutscene={steps,index:0,elapsed:0,fromPos:camera.position.clone(),fromQuat:camera.quaternion.clone(),onDone,letterbox};
+  $('#letterbox').classList.toggle('on',letterbox);$('#cinemaLabel').style.opacity='1';
+  const first=steps[0];if(first.caption)subtitle(first.caption,first.duration||3.5);
+}
+function updateCutscene(dt){
+  if(!cutscene)return;
+  const s=cutscene.steps[cutscene.index];cutscene.elapsed+=dt;const k=Math.min(1,cutscene.elapsed/(s.duration||2));const e=k*k*(3-2*k);
+  const p=vec(...s.pos);camera.position.lerpVectors(cutscene.fromPos,p,e);const target=vec(...s.look);const q=new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().lookAt(camera.position,target,vec(0,1,0)));camera.quaternion.slerp(q,e);
+  if(k>=1){cutscene.index++;if(cutscene.index>=cutscene.steps.length){const fn=cutscene.onDone;cutscene=null;$('#letterbox').classList.remove('on');$('#cinemaLabel').style.opacity='0';if(fn)fn();}else{cutscene.elapsed=0;cutscene.fromPos=camera.position.clone();cutscene.fromQuat=camera.quaternion.clone();const n=cutscene.steps[cutscene.index];if(n.caption)subtitle(n.caption,n.duration||3.5);}}
+}
+function openingCinematic(){
+  phase='opening';worldMode='forest';forestGroup.visible=true;houseGroup.visible=false;basementGroup.visible=false;
+  camera.position.set(0,2.3,19);camera.lookAt(0,1,-7);
+  startCutscene([
+    {pos:[0,2.8,20],look:[0,1,-8],duration:3.4,caption:'11:47 PM. The rain has swallowed the forest road.'},
+    {pos:[-2.1,2.2,13],look:[0,1,7],duration:2.7,caption:'The engine coughs. The car rolls to a stop.'},
+    {pos:[-2.8,1.7,10],look:[-1,1.1,12],duration:2.3,caption:'A fuel line has split. There is no signal.'},
+    {pos:[0,2.4,7],look:[0,1,-25],duration:3.0,caption:'The cottage is the only light in the distance.'}
+  ],()=>{phase='approach';player.x=0;player.z=1;player.yaw=0;player.pitch=0;camera.position.set(0,player.eye,player.z);refreshInventory();setObjective('CHAPTER I · THE JOURNEY','Follow the road through the forest.');subtitle('You have driven this route for ten years. You know the road.',4);});
+}
+
+function showNote(title,text,onClose){$('#noteTitle').textContent=title;$('#noteText').textContent=text;$('#notePanel').style.display='flex';window.noteCloseCallback=onClose;}
+$('#closeNote').addEventListener('click',()=>{$('#notePanel').style.display='none';if(window.noteCloseCallback){const f=window.noteCloseCallback;window.noteCloseCallback=null;f();}});
+function interact(target){if(!target||!target.active)return;const d=target.data;
+  switch(target.type){
+    case 'entrance':enterHouse();break;
+    case 'photo':toast('A family photograph. The man in the centre looks like a scientist.');break;
+    case 'drawer':
+      if(d.opened){toast('Nothing else inside.');break;}d.opened=true;target.obj.rotation.x=-.18;target.obj.position.z+=.18;oneShot(170,.12,'triangle',.045);
+      if(d.content==='key1'){inventory.key1=true;toast('You found a small brass key.');refreshInventory();}
+      else if(d.content==='key2'){inventory.key2=true;toast('A second key. It has a tag marked UPSTAIRS.');refreshInventory();}
+      else if(d.content==='basementKey'){inventory.basementKey=true;toast('A heavy key. The tag reads BASEMENT.');refreshInventory();}
+      else if(d.content==='battery'){inventory.batteries++;flashlightCharge=Math.min(100,flashlightCharge+40);toast('Flashlight battery found. Charge restored.');refreshInventory();}
+      else toast('Dust, old receipts and nothing useful.');break;
+    case 'digit':if(!inventory.digits.includes(d.digit)){inventory.digits.push(d.digit);refreshInventory();toast(`You memorise the scratched digit ${d.digit}.`);}else toast(`The scratched digit is ${d.digit}.`);break;
+    case 'note1':
+      if(firstNoteRead){toast('You have already read the note.');break;}
+      firstNoteRead=true;
+      showNote('The Experiment',`I begged him to stop. The serum was supposed to repair damaged tissue and strengthen the body. He said the trials were stable.\n\nThen he injected himself. The change came in minutes. His body grew beyond recognition, and the sound he made was not a human voice.\n\nHe still looks at the family photograph. He still comes back to the house. I do not know how much of my husband is left.`,()=>firstEncounter());break;
+    case 'note2':
+      secondNoteRead=true;showNote('A Warning',`It follows sound. Not every sound — a dropped object, a running step, a door struck too hard. It returns to places where it heard something before.\n\nIt can remember. It can wait. Do not mistake its silence for absence.\n\nThe first light of morning burns its skin. It cannot cross direct sunlight. If you can keep it away until dawn, you may live.`,()=>{setObjective('CHAPTER III · THE HUNT','Find the three keys and the three digits. The basement needs both.');toast('Morning may be your only way out.');});break;
+    case 'utilityDoor':if(!inventory.key1){toast('Locked. You need a small key.');break;}target.obj.visible=false;toast('The storage room is open. Batteries are inside.');inventory.batteries+=2;flashlightCharge=Math.min(100,flashlightCharge+70);refreshInventory();break;
+    case 'upperDoor':if(!inventory.key2){toast('Locked. The key may be somewhere in the house.');break;}target.obj.visible=false;toast('The upstairs room opens.');break;
+    case 'basementDoor':
+      if(!inventory.basementKey){toast('The basement door needs a physical key.');break;}
+      if(inventory.digits.length<3){toast('The keypad has three digits. You have not found them all.');break;}
+      showKeypad();break;
+    case 'closet':
+      if(!firstNoteRead){toast('There is no reason to hide yet.');break;}
+      if(player.hidden){player.hidden=false;camera.position.set(player.x,floorHeight(player.x,player.z)+player.eye,player.z);toast('You step out of the wardrobe.');}else{player.hidden=true;player.x=-7.5;player.z=-50.4;camera.position.set(player.x,4.95,player.z);lastNoise={x:player.x,z:player.z,t:gameTime};aiState='investigate';toast('You hold your breath inside the wardrobe.');}
+      break;
+    case 'girl':
+      if(!girlFound){girlFound=true;showNote('A Child in the Basement',`The little girl backs away, clutching a toy.\n\n“Are you a friend?”\n\nBefore you can answer, she looks past you toward the ceiling.\n\n“Where’s my daddy?”\n\nShe tells you that he is outside, and that he does not like strangers. The creature is her father.`,()=>beginFinalSequence());}
+      else toast('She looks toward the staircase. “Daddy?”');break;
+    case 'basementExit':if(!girlFound){toast('You should find out who is living down here first.');break;}leaveBasement();break;
+  }
+}
+function showKeypad(){
+  const panel=document.createElement('div');panel.id='keypadPanel';panel.style.cssText='position:fixed;inset:0;z-index:16;background:#000b;display:flex;align-items:center;justify-content:center;padding:20px';
+  panel.innerHTML=`<div style="width:min(330px,92vw);background:#141817;border:1px solid #aa9972;padding:25px;text-align:center;box-shadow:0 20px 60px #000"><div style="font:10px Arial;letter-spacing:.25em;color:#cbbb97;margin-bottom:12px">BASEMENT LOCK</div><div id="codeDisplay" style="font:32px monospace;letter-spacing:.5em;padding:13px;color:#f0e9d8;border:1px solid #59605a;margin-bottom:16px">___</div><div style="display:grid;grid-template-columns:repeat(3,1fr);gap:7px">${[1,2,3,4,5,6,7,8,9,'C',0,'↵'].map(n=>`<button data-n="${n}" style="padding:15px;background:#29302c;border:1px solid #576057;color:#eee;font:18px Georgia">${n}</button>`).join('')}</div><button id="cancelCode" style="margin-top:13px;background:transparent;color:#c8bfae;border:1px solid #555;padding:10px 18px;font:10px Arial;letter-spacing:.2em">CANCEL</button></div>`;
+  document.body.appendChild(panel);let code='';const disp=panel.querySelector('#codeDisplay');panel.querySelectorAll('[data-n]').forEach(b=>b.addEventListener('click',()=>{const n=b.dataset.n;if(n==='C')code='';else if(n==='↵'){if(code==='304'){document.body.removeChild(panel);enterBasement();}else{code='';toast('The lock clicks red. Try another order.');}}else if(code.length<3)code+=n;disp.textContent=code.padEnd(3,'_');}));panel.querySelector('#cancelCode').onclick=()=>panel.remove();
+}
+function enterHouse(){worldMode='interior';forestGroup.visible=false;houseGroup.visible=true;basementGroup.visible=false;player.x=0;player.z=-31.5;player.yaw=0;player.pitch=0;camera.position.set(0,player.eye,-31.5);scene.fog=new THREE.FogExp2(0x171713,.034);ambient.intensity=.36;setObjective('CHAPTER II · THE HOUSE','Search the cottage. Find out who lived here.');subtitle('The door closes behind you.',3);}
+function firstEncounter(){
+  aiState='hunt';creature.visible=true;creature.position.set(0,0,-31.4);creature.rotation.y=Math.PI;lastNoise={x:0,z:-35,t:gameTime};
+  setObjective('CHAPTER II · THE FIRST ENCOUNTER','RUN. Get upstairs and hide in the wardrobe.');oneShot(42,.8,'sawtooth',.1);
+  startCutscene([
+    {pos:[0,1.68,-35.9],look:[0,2.1,-31.5],duration:1.2,caption:'A heavy impact shakes the front door.'},
+    {pos:[-1.8,1.55,-36.5],look:[0,2.7,-31.4],duration:1.7,caption:'Something tall unfolds in the doorway.'},
+    {pos:[0,1.68,-35.7],look:[0,3.1,-31.4],duration:1.0,caption:'It is looking for you.'}
+  ],()=>{player.x=0;player.z=-35.8;player.yaw=0;player.pitch=0;camera.position.set(player.x,player.eye,player.z);});
+}
+function enterBasement(){
+  basementOpened=true;worldMode='basement';houseGroup.visible=false;basementGroup.visible=true;player.x=0;player.z=107;player.yaw=0;player.pitch=0;camera.position.set(0,player.eye,107);scene.fog=new THREE.FogExp2(0x100f0d,.04);setObjective('CHAPTER IV · BELOW THE HOUSE','Find out who is living beneath the cottage.');subtitle('The air below is warmer. Someone has been living here.',4);}
+function leaveBasement(){
+  worldMode='interior';basementGroup.visible=false;houseGroup.visible=true;player.x=0;player.z=-45.7;player.yaw=0;player.pitch=0;camera.position.set(0,player.eye,-45.7);scene.fog=new THREE.FogExp2(0x171713,.025);beginFinalSequence();}
+function beginFinalSequence(){
+  if(endingStarted)return;endingStarted=true;phase='final';worldMode='interior';forestGroup.visible=false;houseGroup.visible=true;basementGroup.visible=false;dawn=1;dayLight.intensity=2.0;ambient.intensity=.68;scene.fog=new THREE.FogExp2(0x9d9b84,.008);
+  // Bring the child to the bottom of the stairs; place the creature beyond the band of sunlight.
+  girl.visible=true;girl.position.set(0,0,-46.3);houseGroup.add(girl);creature.visible=true;creature.position.set(0,4.25,-50.2);creature.rotation.y=Math.PI;aiState='standoff';player.x=0;player.z=-43.8;player.yaw=Math.PI;camera.position.set(0,player.eye,-43.8);
+  setObjective('CHAPTER V · THE LAST LIGHT','The creature is her father. Decide what happens next.');
+  startCutscene([
+    {pos:[0,2.0,-43.5],look:[0,2.4,-46.2],duration:2.4,caption:'The first sunlight reaches the stairs.'},
+    {pos:[-2.2,2.6,-44.4],look:[0,5.1,-50.2],duration:2.3,caption:'The creature recoils from the light.'},
+    {pos:[0,1.8,-43.7],look:[0,1.8,-46.3],duration:2.2,caption:'The girl sees him. “Daddy!”'}
+  ],()=>{$('#choicePanel').style.display='flex';});
+}
+function finishEnding(rescue){
+  $('#choicePanel').style.display='none';phase='ending';worldMode='forest';forestGroup.visible=true;houseGroup.visible=false;basementGroup.visible=false;creature.visible=false;scene.fog=new THREE.FogExp2(0x29332f,.009);ambient.intensity=.72;dayLight.intensity=1.6;
+  const title=rescue?'The Road Beyond':'What Remains';
+  const text=rescue?`You run with the girl in your arms. Behind you, the cottage disappears into the rain and the trees.\n\nYou have taken her from the only home she remembers, and from the father who still called her his own. You do not know what waits for either of you beyond the forest.\n\nThe road opens ahead. The night is over, but the decision is not.`:`You leave the girl beside her father and run into the pale morning.\n\nBehind you, the creature lowers itself toward the child. You cannot know whether the room beneath the cottage is a refuge or a prison. You only know that you chose not to separate them.\n\nThe road opens ahead. The night is over, but the decision is not.`;
+  camera.position.set(rescue?1.2:0,2.1,5);camera.lookAt(0,1,-15);
+  startCutscene([
+    {pos:[0,2.6,-26],look:[0,1.5,-41],duration:2.8,caption:rescue?'You run into the forest with her.':'You leave the cottage alone.'},
+    {pos:[0,2.0,-4],look:[0,1,-30],duration:3.2,caption:'The rain begins to fade.'},
+    {pos:[0,2.5,10],look:[0,1,-22],duration:2.8,caption:'Somewhere beyond the trees, morning begins.'}
+  ],()=>{$('#endingLabel').textContent=rescue?'ENDING I':'ENDING II';$('#endingTitle').textContent=title;$('#endingText').textContent=text;$('#endPanel').style.display='flex';});
+}
+$('#rescueChoice').onclick=()=>finishEnding(true);$('#leaveChoice').onclick=()=>finishEnding(false);
+
+function floorHeight(x,z){
+  if(worldMode==='basement')return 0;
+  if(worldMode==='interior'){
+    if(z<=-48.15)return 4.15;
+    if(z< -43.0 && Math.abs(x)<1.55){return THREE.MathUtils.clamp((-z-43.0)/5.15*4.15,0,4.15);}
+    return 0;
+  }
+  return 0;
+}
+function recordNoise(amount=1){lastNoise={x:player.x,z:player.z,t:gameTime};if(amount>1.5&&creature.visible)aiState='investigate';}
+function updateMovement(dt){
+  if(cutscene||paused||player.hidden||$('#notePanel').style.display==='flex'||$('#choicePanel').style.display==='flex'||$('#keypadPanel'))return;
+  let forward=(keys.KeyW||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0)-moveStick.y;
+  let side=(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0)+moveStick.x;
+  const len=Math.hypot(forward,side);if(len>1){forward/=len;side/=len;}
+  const sprint=runHeld||keys.ShiftLeft||keys.ShiftRight;const slow=player.crouch;const speed=slow?1.45:(sprint?5.2:3.05);
+  const dx=(Math.sin(player.yaw)*forward+Math.cos(player.yaw)*side)*speed*dt;
+  const dz=(-Math.cos(player.yaw)*forward+Math.sin(player.yaw)*side)*speed*dt;
+  let nx=player.x+dx,nz=player.z+dz;
+  if(worldMode==='forest'){
+    // Physical corridor rails: the scene looks explorable, but the route remains intentionally guided.
+    nx=THREE.MathUtils.clamp(nx,-2.55,2.55);nz=THREE.MathUtils.clamp(nz,-29.15,18.5);
+  }else if(worldMode==='interior'){
+    nx=THREE.MathUtils.clamp(nx,-8.25,8.25);nz=THREE.MathUtils.clamp(nz,-53.1,-30.55);
+    // Stay on the room side of the solid partitions; door gaps remain walkable.
+    if(Math.abs(nx+3.15)<.48 && (nz>-38.5 || nz<-44.8))nx=player.x;
+    if(Math.abs(nx-3.15)<.48 && (nz>-38.5 || nz<-44.8))nx=player.x;
+    if(floorHeight(nx,nz)>3.5 && Math.abs(nx)<.5 && nz<-47.9 && nz>-49.0)nx=player.x;
+    if(floorHeight(nx,nz)>3.5 && Math.abs(nx)<.5 && nz<-49.0 && nz>-51.8 && !inventory.key2)nx=player.x;
+    if(floorHeight(nx,nz)>3.5 && Math.abs(nx)<.5 && nz<-51.8)nx=player.x;
+  }else if(worldMode==='basement'){
+    nx=THREE.MathUtils.clamp(nx,-6.3,6.3);nz=THREE.MathUtils.clamp(nz,93,107.5);
+  }
+  player.x=nx;player.z=nz;
+  player.eye=player.crouch?1.12:1.68;
+  const fy=floorHeight(player.x,player.z);const targetY=fy+player.eye;
+  // Stair ramp is smooth despite the visible individual treads.
+  camera.position.set(player.x,targetY,player.z);
+  if(len>.05){footsteps(speed);if(sprint&&!slow&&Math.random()<.1)recordNoise(2);}
+  if(player.hidden){camera.position.y=4.3;}
+}
+function updateLook(dt){
+  if(cutscene||paused)return;
+  const sensitivity=isTouch?.0031:.0021;
+  if(mouseDX||mouseDY){player.yaw-=mouseDX*sensitivity;player.pitch-=mouseDY*sensitivity;mouseDX=mouseDY=0;}
+  camera.rotation.order='YXZ';camera.rotation.y=player.yaw;camera.rotation.x=THREE.MathUtils.clamp(player.pitch,-1.25,1.25);
+}
+let mouseDX=0,mouseDY=0;
+function updateRain(dt){if(!rainGeo||!forestGroup.visible)return;const a=rainGeo.attributes.position;for(let i=0;i<a.count;i++){let y=a.getY(i)-rainVel[i]*dt;let z=a.getZ(i)+dt*3.2;if(y<0){y=18+Math.random()*6;z=(Math.random()-.5)*74;}a.setY(i,y);a.setZ(i,z);}a.needsUpdate=true;}
+function updateFlashlight(dt=0){if(!flashlight)return;if(flashlightOn&&phase!=='title'&&phase!=='ending'&&phase!=='gameover'){flashlightCharge=Math.max(0,flashlightCharge-dt*.075);if(flashlightCharge<=0){flashlightOn=false;toast('The flashlight battery is empty.');}}flashlight.intensity=flashlightOn?190:0;flashPoint.intensity=flashlightOn?2.4:0;const lightTag=[...$('#inventory').children].find(x=>x.textContent.startsWith('Light '));if(lightTag)lightTag.textContent='Light '+Math.ceil(flashlightCharge)+'%';}
+function findTarget(){
+  currentTarget=null;if(cutscene||paused)return;
+  if(player.hidden){currentTarget=interactables.find(it=>it.type==='closet')||null;const prompt=$('#prompt');prompt.style.display='block';prompt.textContent=isTouch?'USE · Leave the wardrobe':'E · Leave the wardrobe';return;}
+  const p=vec(player.x,camera.position.y,player.z),forward=camera.getWorldDirection(vec(0,0,0));let best=2.7;
+  for(const it of interactables){if(!it.active)continue;if(worldMode==='forest'&&it.type!=='entrance')continue;if(worldMode==='interior'&&it.type==='girl')continue;if(worldMode==='basement'&&!['girl','basementExit'].includes(it.type))continue;
+    const wp=new THREE.Vector3();it.obj.getWorldPosition(wp);const d=p.distanceTo(wp);if(d>best)continue;const dir=wp.clone().sub(p).normalize();if(dir.dot(forward)<.18)continue;best=d;currentTarget=it;
+  }
+  const prompt=$('#prompt');if(currentTarget){prompt.style.display='block';prompt.textContent=(isTouch?'USE · ':'E · ')+currentTarget.label;}else prompt.style.display='none';
+}
+function creatureVisibleToPlayer(){if(player.hidden||worldMode!=='interior')return false;const d=Math.hypot(creature.position.x-player.x,creature.position.z-player.z);if(d>10)return false;const a=floorHeight(creature.position.x,creature.position.z),b=floorHeight(player.x,player.z);if(Math.abs(a-b)>1.7)return false;return true;}
+function updateCreature(dt){
+  if(!creature||!creature.visible||worldMode!=='interior')return;
+  const cx=creature.position.x,cz=creature.position.z;let tx=lastNoise.x,tz=lastNoise.z;
+  if(aiState==='standoff')return;
+  if(!player.hidden&&creatureVisibleToPlayer()){aiState='hunt';tx=player.x;tz=player.z;}
+  else if(aiState==='hunt'||aiState==='investigate'){tx=lastNoise.x;tz=lastNoise.z;if(Math.hypot(cx-tx,cz-tz)<1.0){aiState='search';aiTimer=0;}}
+  else if(aiState==='search'){aiTimer+=dt;if(aiTimer>5){aiState='patrol';aiTimer=0;}tx=lastNoise.x+Math.sin(gameTime*1.3)*1.3;tz=lastNoise.z+Math.cos(gameTime*.9)*1.3;}
+  else if(aiState==='patrol'){tx=0;tz=-35.5+Math.sin(gameTime*.26)*3;}
+  const dx=tx-cx,dz=tz-cz,dist=Math.hypot(dx,dz);if(dist>.45){const speed=aiState==='hunt'?3.55:1.3;creature.position.x+=dx/dist*speed*dt;creature.position.z+=dz/dist*speed*dt;creature.rotation.y=Math.atan2(dx,dz);}
+  creature.position.x=THREE.MathUtils.clamp(creature.position.x,-8,8);creature.position.z=THREE.MathUtils.clamp(creature.position.z,-52.2,-31.5);creature.position.y=floorHeight(creature.position.x,creature.position.z);
+  const t=gameTime;creatureParts.forEach(p=>{if(p.kind==='arm')p.mesh.rotation.z=Math.sin(t*2.5+p.side)*.13*p.side;else p.mesh.rotation.x=Math.sin(t*3+p.side)*.09;});creature.userData.body.scale.y=1.05+Math.sin(t*4)*.025;
+  if(!player.hidden&&Math.hypot(creature.position.x-player.x,creature.position.z-player.z)<1.45){gameOver();}
+}
+function gameOver(){phase='gameover';paused=true;const p=document.createElement('div');p.id='deathPanel';p.style.cssText='position:fixed;inset:0;z-index:22;background:rgba(0,0,0,.94);display:flex;align-items:center;justify-content:center;text-align:center;padding:25px';p.innerHTML='<div><div style="font:10px Arial;letter-spacing:.35em;color:#aa8e75">THE FOREST REMEMBERS</div><div style="font:clamp(36px,8vw,70px) Georgia;color:#ddd;margin:22px 0">YOU WERE FOUND</div><button id="retryDeath" class="mainBtn">TRY AGAIN</button></div>';document.body.appendChild(p);$('#retryDeath').onclick=()=>location.reload();}
+function updateDawn(dt){if(dawn<1&&worldMode==='interior'&&girlFound){dawn=Math.min(1,dawn+dt/90);dayLight.intensity=dawn*2;ambient.intensity=.36+dawn*.45;}}
+function tick(){if(!renderer)return;const dt=Math.min(clock.getDelta(),.04);if(!paused){gameTime+=dt;updateRain(dt);if(cutscene)updateCutscene(dt);else{updateLook(dt);updateMovement(dt);updateCreature(dt);updateDawn(dt);findTarget();}}
+  if(dialogueTimer>0){dialogueTimer-=dt;if(dialogueTimer<=0)$('#subtitle').classList.remove('show');}
+  updateFlashlight(dt);renderer.render(scene,camera);
+}
+
+// Input: desktop keyboard/mouse and mobile virtual joystick + right-side look drag.
+window.addEventListener('keydown',e=>{keys[e.code]=true;if(e.code==='KeyE'||e.code==='Enter')interact(currentTarget);if(e.code==='KeyF'){flashlightOn=!flashlightOn;}if(e.code==='KeyC'){player.crouch=!player.crouch;}if(e.code==='Escape')togglePause();});
+window.addEventListener('keyup',e=>{keys[e.code]=false;});
+canvas.addEventListener('click',()=>{if(!isTouch&&phase!=='title'&&!paused&&document.pointerLockElement!==canvas)canvas.requestPointerLock?.();});
+document.addEventListener('mousemove',e=>{if(document.pointerLockElement===canvas){mouseDX+=e.movementX;mouseDY+=e.movementY;}});
+const lookArea=$('#lookArea');lookArea.addEventListener('touchstart',e=>{const t=e.changedTouches[0];lookTouch={id:t.identifier,x:t.clientX,y:t.clientY};},{passive:false});lookArea.addEventListener('touchmove',e=>{if(!lookTouch)return;for(const t of e.changedTouches){if(t.identifier===lookTouch.id){mouseDX+=lookTouch.x-t.clientX;mouseDY+=lookTouch.y-t.clientY;lookTouch.x=t.clientX;lookTouch.y=t.clientY;}}e.preventDefault();},{passive:false});lookArea.addEventListener('touchend',()=>lookTouch=null);
+const base=$('#stickBase'),stick=$('#stick');let stickId=null,stickCenter={x:0,y:0};
+base.addEventListener('touchstart',e=>{const t=e.changedTouches[0];stickId=t.identifier;const r=base.getBoundingClientRect();stickCenter={x:r.left+r.width/2,y:r.top+r.height/2};updateStick(t);e.preventDefault();},{passive:false});
+function updateStick(t){const dx=t.clientX-stickCenter.x,dy=t.clientY-stickCenter.y,l=Math.hypot(dx,dy),m=39,k=l>m?m/l:1;const x=dx*k,y=dy*k;stick.style.transform=`translate(${x}px,${y}px)`;moveStick.x=x/m;moveStick.y=y/m;}
+base.addEventListener('touchmove',e=>{for(const t of e.changedTouches)if(t.identifier===stickId)updateStick(t);e.preventDefault();},{passive:false});
+function endStick(e){for(const t of e.changedTouches)if(t.identifier===stickId){stickId=null;moveStick={x:0,y:0};stick.style.transform='translate(0,0)';}}base.addEventListener('touchend',endStick);base.addEventListener('touchcancel',endStick);
+$('#interactBtn').addEventListener('touchstart',e=>{interact(currentTarget);e.preventDefault();},{passive:false});$('#interactBtn').addEventListener('click',()=>interact(currentTarget));
+$('#runBtn').addEventListener('touchstart',e=>{runHeld=true;e.preventDefault();},{passive:false});$('#runBtn').addEventListener('touchend',()=>runHeld=false);$('#runBtn').addEventListener('touchcancel',()=>runHeld=false);
+$('#flashBtn').addEventListener('click',()=>flashlightOn=!flashlightOn);$('#crouchBtn').addEventListener('click',()=>player.crouch=!player.crouch);
+function togglePause(){if(phase==='title'||phase==='ending'||phase==='gameover')return;paused=!paused;$('#pausePanel').style.display=paused?'flex':'none';if(paused)document.exitPointerLock?.();}
+$('#pauseBtn').onclick=togglePause;$('#resumeBtn').onclick=()=>{paused=false;$('#pausePanel').style.display='none';};$('#restartBtn2').onclick=()=>location.reload();$('#restartBtn').onclick=()=>location.reload();
+$('#startBtn').addEventListener('click',()=>{startAudio();$('#titleScreen').style.display='none';$('#hud').style.display='block';$('#loading').style.display='flex';if(!renderer)init();$('#loading').style.display='none';openingCinematic();if(isTouch)$('#mobileControls').style.display='block';});
+
+// Exterior story triggers.
+function storyTriggers(){
+  if(worldMode!=='forest'||cutscene||phase==='ending')return;
+  if(phase==='approach'&&player.z<-12.2){phase='returnCar';setObjective('CHAPTER I · THE JOURNEY','Return to your car.');subtitle('“No. Absolutely not. I am not going in there.”',3.7);}
+  if(phase==='returnCar'&&player.z>8.1){phase='wreck';carGroup.visible=false;carWreck.visible=true;setObjective('CHAPTER I · THE JOURNEY','Go back to the cottage. It is your only shelter.');subtitle('“Oh, shit… What did this?”',3.6);oneShot(36,.7,'sawtooth',.09);}
+  if(phase==='wreck'&&player.z<-27.4&&Math.abs(player.x)<2){currentTarget=interactables.find(x=>x.type==='entrance');}
+}
+// Wrap movement with triggers and maintain the in-world story state.
+const oldTick=tick;
+function gameTick(){const dt=Math.min(clock.getDelta(),.04);if(!paused){gameTime+=dt;updateRain(dt);if(cutscene)updateCutscene(dt);else{updateLook(dt);updateMovement(dt);storyTriggers();updateCreature(dt);updateDawn(dt);findTarget();}}
+  if(dialogueTimer>0){dialogueTimer-=dt;if(dialogueTimer<=0)$('#subtitle').classList.remove('show');}updateFlashlight(dt);renderer.render(scene,camera);}
+
+// Start screen does not create WebGL until the player presses Begin.
+
+</script>
+</body>
+</html>
